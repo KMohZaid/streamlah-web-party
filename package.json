@@ -1,0 +1,27 @@
+{
+  "name": "streamlah-web-party",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "node -e \"const fs=require('fs'); fs.mkdirSync('public/movi',{recursive:true}); fs.copyFileSync('node_modules/movi-player/dist/element.slim.js','public/movi/element.slim.js'); fs.copyFileSync('node_modules/movi-player/dist/movi.wasm','public/movi/movi.wasm'); fs.copyFileSync('node_modules/crypto-js/crypto-js.js','public/movi/crypto-js.js');\"",
+    "dev": "next dev -H 0.0.0.0 -p 3055",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3055",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "crypto-js": "^4.2.0",
+    "hls.js": "^1.6.13",
+    "lucide-react": "^0.468.0",
+    "movi-player": "0.4.0",
+    "next": "^15.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}
