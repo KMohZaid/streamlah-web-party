@@ -2301,3 +2301,147 @@ body.is-full .fast-player {
 .stream-copy-btn {
   margin: 8px 8px 0 0;
 }
+
+
+/* ---------------- Join page optional extensions card & Streamlah pack preview ---------------- */
+
+.join-card-wide {
+  max-width: 420px;
+}
+.join-ext-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(16, 16, 20, 0.72);
+  text-align: left;
+}
+.join-ext-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.join-ext-head strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.join-ext-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--mint);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.join-ext-copy {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.join-ext-copy b,
+.join-ext-sub b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.join-ext-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+
+.pack-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  border-radius: 13px;
+  background: rgba(52, 211, 153, 0.06);
+}
+.pack-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pack-preview-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--mint);
+}
+.pack-preview-title > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pack-preview-title strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+.pack-preview-title span {
+  color: var(--dim);
+  font-size: 11.5px;
+}
+.pack-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.pack-item-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(16, 16, 20, 0.8);
+  cursor: pointer;
+}
+.pack-item-row.on {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+.pack-item-row input {
+  accent-color: var(--accent);
+  flex: none;
+}
+.pack-item-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pack-item-copy b {
+  font-size: 13px;
+  color: var(--ink);
+  word-break: break-word;
+}
+.pack-item-copy span {
+  font-size: 11px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pack-skipped-note {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--gold);
+}
+.pack-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

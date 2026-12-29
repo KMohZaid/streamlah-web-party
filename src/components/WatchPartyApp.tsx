@@ -48,9 +48,10 @@ interface ToastItem {
 interface WatchPartyAppProps {
   initialCode?: string;
   serverOverride?: string;
+  initialPackCode?: string;
 }
 
-export function WatchPartyApp({ initialCode, serverOverride }: WatchPartyAppProps) {
+export function WatchPartyApp({ initialCode, serverOverride, initialPackCode }: WatchPartyAppProps) {
   const server = serverOverride?.trim() || DEFAULT_PARTY_SERVER;
   const [savedName, setSavedName] = useState("");
   const [phase, setPhase] = useState<"join" | "connecting" | "in-room">("join");
@@ -60,7 +61,7 @@ export function WatchPartyApp({ initialCode, serverOverride }: WatchPartyAppProp
   // Local browser extensions (Stremio addons + Nuvio plugin repos)
   const [addons, setAddons] = useState<InstalledAddon[]>([]);
   const [plugins, setPlugins] = useState<PluginState>({ repositories: [], scrapers: [] });
-  const [extensionsOpen, setExtensionsOpen] = useState(false);
+  const [extensionsOpen, setExtensionsOpen] = useState(Boolean(initialPackCode));
   const [streamPickerOpen, setStreamPickerOpen] = useState(false);
 
   // Player preferences & active custom stream selection
@@ -443,6 +444,7 @@ export function WatchPartyApp({ initialCode, serverOverride }: WatchPartyAppProp
           <ExtensionsModal
             addons={addons}
             plugins={plugins}
+            initialPackCode={initialPackCode}
             onAddonsChange={handleAddonsChange}
             onPluginsChange={handlePluginsChange}
             onClose={() => setExtensionsOpen(false)}

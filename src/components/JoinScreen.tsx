@@ -56,7 +56,7 @@ export function JoinScreen({
 
   return (
     <div className="screen">
-      <div className="card-screen">
+      <div className="card-screen join-card-wide">
         <div className="join-brand">
           <div className="join-logo" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
@@ -65,7 +65,7 @@ export function JoinScreen({
           </div>
           <h1>Streamlah Watch Party</h1>
         </div>
-        <p>Join a live Streamlah watch party from your browser with synced playback, chat, reactions, and your own Stremio/Nuvio extensions.</p>
+        <p>Join a live Streamlah watch party directly from your browser with synced playback, live chat, and reactions.</p>
 
         <form className="join-panel" onSubmit={handleSubmit}>
           <div className="field-group">
@@ -119,7 +119,19 @@ export function JoinScreen({
           <button type="submit" className="primary" disabled={busy}>
             {busy ? "Joining party…" : "Join Watch Party"}
           </button>
+        </form>
 
+        <section className="join-ext-card" aria-label="Optional browser extensions">
+          <div className="join-ext-head">
+            <span className="join-ext-badge">Optional</span>
+            <strong>Use your own stream quality &amp; add-ons</strong>
+          </div>
+          <p className="join-ext-copy">
+            You don&apos;t need extensions to join — by default you&apos;ll watch the stream the host shares. Adding extensions locally in your browser lets you pick a <b>custom quality or smaller/faster stream</b> whenever the host&apos;s shared stream buffers, is too large, isn&apos;t shared, or isn&apos;t the version you want, while staying synced with everyone.
+          </p>
+          <p className="join-ext-sub">
+            Supports Stremio add-ons, Nuvio plugin repos, and <b>Streamlah Share Extensions</b> links or 6-character setup codes.
+          </p>
           <button
             type="button"
             className="secondary join-ext-btn"
@@ -129,15 +141,11 @@ export function JoinScreen({
             <Puzzle size={15} />
             <span>
               {extensionCount > 0
-                ? `Manage Browser Extensions (${extensionCount})`
-                : "Add Browser Extensions (Stremio / Nuvio)"}
+                ? `Manage Browser Extensions (${extensionCount} installed)`
+                : "Add Browser Extensions or Streamlah Share Link"}
             </span>
           </button>
-        </form>
-
-        <p className="join-hint">
-          Plays the host&apos;s shared stream link automatically, or lets you pick your own stream from your local browser extensions.
-        </p>
+        </section>
       </div>
     </div>
   );

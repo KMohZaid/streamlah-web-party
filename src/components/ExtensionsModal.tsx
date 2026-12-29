@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Download,
   ExternalLink,
+  Package,
   Plus,
   Puzzle,
   RefreshCw,
@@ -15,25 +17,40 @@ import {
 } from "lucide-react";
 import {
   addonConfigureUrl,
+  fetchStreamlahPack,
   installExtensionFromUrl,
+  normalizeExtensionUrl,
+  parseStreamlahPackCode,
   refreshAddon,
   type InstalledAddon,
   type PluginState,
+  type StreamlahPack,
 } from "@/lib/extensions";
+import { formatPartyCode } from "@/lib/streamlah-party";
 import { loadAddonCorsRelay, saveAddonCorsRelay } from "@/lib/storage";
 
 interface ExtensionsModalProps {
   addons: InstalledAddon[];
   plugins: PluginState;
+  initialPackCode?: string;
   onAddonsChange: (next: InstalledAddon[]) => void;
   onPluginsChange: (next: PluginState) => void;
   onClose: () => void;
   onToast: (msg: string, warn?: boolean) => void;
 }
 
+interface PackCandidate {
+  key: string;
+  kind: "addon" | "nuvio";
+  url: string;
+  name: string;
+  alreadyInstalled: boolean;
+}
+
 export function ExtensionsModal({
   addons,
   plugins,
+  initialPackCode,
   onAddonsChange,
   onPluginsChange,
   onClose,
@@ -41,15 +58,105 @@ export function ExtensionsModal({
 }: ExtensionsModalProps) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("Adding…");
   const [refreshingUrl, setRefreshingUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [corsRelay, setCorsRelay] = useState(() => loadAddonCorsRelay());
+  const [pendingPack, setPendingPack] = useState<StreamlahPack | null>(null);
+  const [selectedPackKeys, setSelectedPackKeys] = useState<Set<string>>(new Set());
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const initialPackLoadedRef = useRef(false);
+
+  const buildPackCandidates = (pack: StreamlahPack): PackCandidate[] => {
+    const installedAddonUrls = new Set(addons.map((a) => a.url.toLowerCase()));
+    const installedRepoUrls = new Set(plugins.repositories.map((r) => r.manifestUrl.toLowerCase()));
+    const seen = new Set<string>();
+    const out: PackCandidate[] = [];
+
+    const push = (kind: "addon" | "nuvio", itemUrl: string, itemName: string) => {
+      let normalized = itemUrl;
+      try {
+        normalized = normalizeExtensionUrl(itemUrl);
+      } catch {
+        // keep raw if normalization fails
+      }
+      const key = `${kind}:${normalized.toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        key,
+        kind,
+        url: itemUrl,
+        name: itemName || new URL(normalized).hostname,
+        alreadyInstalled:
+          kind === "addon"
+            ? installedAddonUrls.has(normalized.toLowerCase())
+            : installedRepoUrls.has(normalized.toLowerCase()),
+      });
+    };
+
+    for (const a of pack.addons) push("addon", a.url, a.name);
+    for (const n of pack.nuvio) push("nuvio", n.url, n.name);
+    return out;
+  };
+
+  const openStreamlahPack = async (code: string) => {
+    setBusy(true);
+    setBusyLabel("Loading pack…");
+    setError(null);
+    setPendingPack(null);
+    try {
+      const pack = await fetchStreamlahPack(code);
+      const candidates = buildPackCandidates(pack);
+      if (candidates.length === 0) {
+        const nativeTotal =
+          pack.skippedCounts.lists +
+          pack.skippedCounts.music +
+          pack.skippedCounts.live +
+          pack.skippedCounts.websites;
+        const packTitle = pack.name ? ` "${pack.name}"` : "";
+        setError(
+          nativeTotal > 0
+            ? `Streamlah pack${packTitle} (${formatPartyCode(pack.code)}) only contains native app lists (${nativeTotal} item${nativeTotal === 1 ? "" : "s"} like CloudStream/Aniyomi/Live TV) and no Stremio add-ons or Nuvio lists that can run in a browser.`
+            : `Streamlah pack${packTitle} (${formatPartyCode(pack.code)}) does not contain any Stremio add-ons or Nuvio plugin lists.`
+        );
+        return;
+      }
+      setPendingPack(pack);
+      setSelectedPackKeys(new Set(candidates.map((c) => c.key)));
+      setUrl("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load Streamlah shared extensions.");
+    } finally {
+      setBusy(false);
+      setBusyLabel("Adding…");
+    }
+  };
+
+  // Auto-load a Streamlah pack if opened via /?pack=CODE
+  useEffect(() => {
+    if (!initialPackCode || initialPackLoadedRef.current) return;
+    initialPackLoadedRef.current = true;
+    const parsed = parseStreamlahPackCode(initialPackCode);
+    if (parsed) {
+      void openStreamlahPack(parsed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPackCode]);
 
   const handleInstall = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim() || busy) return;
+
+    // Auto-detect Streamlah "Share setup" / "Share extensions" links, deep links, share messages, or 6-char codes
+    const packCode = parseStreamlahPackCode(url);
+    if (packCode) {
+      await openStreamlahPack(packCode);
+      return;
+    }
+
     setBusy(true);
+    setBusyLabel("Adding…");
     setError(null);
     try {
       const result = await installExtensionFromUrl(url);
@@ -77,6 +184,98 @@ export function ExtensionsModal({
       setError(err instanceof Error ? err.message : "Could not install extension.");
     } finally {
       setBusy(false);
+      setBusyLabel("Adding…");
+    }
+  };
+
+  const handleInstallPendingPack = async () => {
+    if (!pendingPack || busy) return;
+    const candidates = buildPackCandidates(pendingPack).filter((c) => selectedPackKeys.has(c.key));
+    if (!candidates.length) {
+      setError("Select at least one extension from the pack to install.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    let done = 0;
+    let succeeded = 0;
+    const failedNames: string[] = [];
+
+    let nextAddons = [...addons];
+    let nextPlugins: PluginState = {
+      repositories: [...plugins.repositories],
+      scrapers: [...plugins.scrapers],
+    };
+
+    try {
+      setBusyLabel(`Installing 0/${candidates.length}…`);
+      const results = await Promise.all(
+        candidates.map(async (cand) => {
+          try {
+            const res = await installExtensionFromUrl(cand.url);
+            return { ok: true as const, cand, res };
+          } catch (err) {
+            return {
+              ok: false as const,
+              cand,
+              err: err instanceof Error ? err.message : "Failed",
+            };
+          } finally {
+            done++;
+            setBusyLabel(`Installing ${done}/${candidates.length}…`);
+          }
+        })
+      );
+
+      for (const item of results) {
+        if (!item.ok) {
+          failedNames.push(item.cand.name);
+          continue;
+        }
+        succeeded++;
+        const installed = item.res;
+        if (installed.kind === "addon") {
+          const addon = installed.addon;
+          const exists = nextAddons.some((a) => a.url === addon.url);
+          nextAddons = exists
+            ? nextAddons.map((a) =>
+                a.url === addon.url ? { ...addon, sortOrder: a.sortOrder } : a
+              )
+            : [...nextAddons, { ...addon, sortOrder: nextAddons.length }];
+        } else {
+          const repo = installed.repository;
+          const scrapers = installed.scrapers;
+          nextPlugins = {
+            repositories: [
+              ...nextPlugins.repositories.filter((r) => r.manifestUrl !== repo.manifestUrl),
+              repo,
+            ],
+            scrapers: [
+              ...nextPlugins.scrapers.filter((s) => s.repositoryUrl !== repo.manifestUrl),
+              ...scrapers,
+            ],
+          };
+        }
+      }
+
+      onAddonsChange(nextAddons);
+      onPluginsChange(nextPlugins);
+
+      if (succeeded > 0) {
+        setPendingPack(null);
+        setSelectedPackKeys(new Set());
+        onToast(
+          failedNames.length > 0
+            ? `Installed ${succeeded} extension${succeeded === 1 ? "" : "s"} (${failedNames.length} could not load)`
+            : `Installed ${succeeded} extension${succeeded === 1 ? "" : "s"} from Streamlah pack`
+        );
+      }
+      if (failedNames.length > 0) {
+        setError(`Could not load: ${failedNames.join(", ")} (offline, invalid manifest, or blocked).`);
+      }
+    } finally {
+      setBusy(false);
+      setBusyLabel("Adding…");
     }
   };
 
@@ -175,14 +374,17 @@ export function ExtensionsModal({
     e.target.value = "";
     if (!file) return;
     setBusy(true);
+    setBusyLabel("Importing…");
     setError(null);
     try {
       const parsed = JSON.parse(await file.text()) as {
         addons?: Array<{ url?: string; enabled?: boolean }>;
+        nuvio?: Array<{ url?: string }>;
         pluginRepositories?: string[];
       };
       const urls = [
         ...(Array.isArray(parsed.addons) ? parsed.addons.map((a) => a.url).filter((u): u is string => !!u) : []),
+        ...(Array.isArray(parsed.nuvio) ? parsed.nuvio.map((n) => n.url).filter((u): u is string => !!u) : []),
         ...(Array.isArray(parsed.pluginRepositories) ? parsed.pluginRepositories : []),
       ];
       if (!urls.length) throw new Error("No extension URLs found in backup file.");
@@ -225,8 +427,29 @@ export function ExtensionsModal({
       setError(err instanceof Error ? err.message : "Could not import backup JSON.");
     } finally {
       setBusy(false);
+      setBusyLabel("Adding…");
     }
   };
+
+  const pendingCandidates = pendingPack ? buildPackCandidates(pendingPack) : [];
+  const skippedSummary = pendingPack
+    ? [
+        pendingPack.skippedCounts.lists
+          ? `${pendingPack.skippedCounts.lists} native app list${pendingPack.skippedCounts.lists === 1 ? "" : "s"}`
+          : null,
+        pendingPack.skippedCounts.music
+          ? `${pendingPack.skippedCounts.music} music list${pendingPack.skippedCounts.music === 1 ? "" : "s"}`
+          : null,
+        pendingPack.skippedCounts.live
+          ? `${pendingPack.skippedCounts.live} Live TV playlist${pendingPack.skippedCounts.live === 1 ? "" : "s"}`
+          : null,
+        pendingPack.skippedCounts.websites
+          ? `${pendingPack.skippedCounts.websites} website${pendingPack.skippedCounts.websites === 1 ? "" : "s"}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
 
   return (
     <div
@@ -244,7 +467,9 @@ export function ExtensionsModal({
             <Puzzle size={18} />
             <div>
               <strong>Browser Extensions</strong>
-              <span className="modal-sub">Stored locally in this browser · Stremio addons &amp; Nuvio plugin repos</span>
+              <span className="modal-sub">
+                Optional &amp; stored locally · Stremio add-ons, Nuvio repos, or Streamlah share links
+              </span>
             </div>
           </div>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
@@ -257,7 +482,7 @@ export function ExtensionsModal({
             <input
               type="text"
               className="field-input"
-              placeholder="Paste Stremio addon or Nuvio plugin manifest URL (https://.../manifest.json)"
+              placeholder="Stremio / Nuvio manifest URL, or Streamlah Share Extensions link / code"
               value={url}
               disabled={busy}
               onChange={(e) => {
@@ -267,20 +492,120 @@ export function ExtensionsModal({
             />
             <button type="submit" className="primary compact-btn" disabled={busy || !url.trim()}>
               <Plus size={16} />
-              <span>{busy ? "Adding…" : "Add"}</span>
+              <span>{busy ? busyLabel : "Add"}</span>
             </button>
           </form>
 
           {error && <div className="modal-err">{error}</div>}
 
+          {/* Streamlah Shared Setup / Share Extensions preview & batch installer */}
+          {pendingPack && (
+            <div className="pack-preview">
+              <div className="pack-preview-head">
+                <div className="pack-preview-title">
+                  <Package size={16} />
+                  <div>
+                    <strong>{pendingPack.name || "Streamlah Shared Extensions"}</strong>
+                    <span>
+                      Code {formatPartyCode(pendingPack.code)} · {pendingCandidates.length} browser-compatible extension
+                      {pendingCandidates.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Cancel pack import"
+                  onClick={() => {
+                    setPendingPack(null);
+                    setSelectedPackKeys(new Set());
+                  }}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="pack-items-list">
+                {pendingCandidates.map((cand) => {
+                  const checked = selectedPackKeys.has(cand.key);
+                  return (
+                    <label key={cand.key} className={`pack-item-row${checked ? " on" : ""}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={busy}
+                        onChange={(e) => {
+                          setSelectedPackKeys((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(cand.key);
+                            else next.delete(cand.key);
+                            return next;
+                          });
+                        }}
+                      />
+                      <div className="pack-item-copy">
+                        <b>{cand.name}</b>
+                        <span>{cand.url}</span>
+                      </div>
+                      <span className={`ext-tag ${cand.kind === "addon" ? "good" : ""}`}>
+                        {cand.kind === "addon" ? "Stremio" : "Nuvio"}
+                      </span>
+                      {cand.alreadyInstalled && (
+                        <span className="ext-tag">
+                          <Check size={10} style={{ verticalAlign: "middle", marginRight: 2 }} />
+                          Installed
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+
+              {skippedSummary && (
+                <div className="pack-skipped-note">
+                  Skipped native-only Streamlah items ({skippedSummary}) — only Stremio add-ons and Nuvio lists can run in a web browser.
+                </div>
+              )}
+
+              <div className="pack-preview-actions">
+                <button
+                  type="button"
+                  className="primary compact-btn"
+                  disabled={busy || selectedPackKeys.size === 0}
+                  onClick={() => void handleInstallPendingPack()}
+                >
+                  {busy
+                    ? busyLabel
+                    : `Install ${selectedPackKeys.size} extension${selectedPackKeys.size === 1 ? "" : "s"}`}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setPendingPack(null);
+                    setSelectedPackKeys(new Set());
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="ext-note">
-            Requests run directly from your browser (like Nuvio Web), so configured addons (Torrentio, Comet, MediaFusion, WebStreamr, AIOStreams, Nuvio Streams) keep your browser IP and stay private to this device.
+            Paste a single Stremio/Nuvio <code>manifest.json</code> URL, or paste a <strong>Streamlah Share Extensions</strong> link/code (from Streamlah → Extensions → Share link or Settings → Share setup) to import all compatible add-ons at once. Requests run directly from your browser so configured add-ons stay private to this device.
           </div>
 
           <div className="ext-section-head">
             <span>Stremio Addons ({addons.length})</span>
             <div className="ext-backup-actions">
-              <button type="button" className="mini-btn" onClick={handleExport} disabled={addons.length === 0 && plugins.repositories.length === 0}>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={handleExport}
+                disabled={addons.length === 0 && plugins.repositories.length === 0}
+              >
                 <Download size={13} />
                 Export
               </button>
@@ -300,7 +625,7 @@ export function ExtensionsModal({
 
           {addons.length === 0 ? (
             <div className="ext-empty">
-              No Stremio addons installed yet. Paste any addon&apos;s <code>manifest.json</code> or <code>stremio://</code> install URL above.
+              No Stremio addons installed yet. Paste an addon <code>manifest.json</code>, a <code>stremio://</code> link, or a Streamlah Share Extensions link/code above.
             </div>
           ) : (
             <div className="ext-list">

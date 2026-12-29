@@ -17,7 +17,7 @@ Join live [Streamlah](https://github.com/Latrixz/streamlah) Watch Parties direct
   - **Room Subtitles:** Supports host-shared subtitles, extension subtitles, and local `.srt` / `.vtt` / `.ass` file upload with timing offset and vertical lift controls.
 
 - **Local Browser Extensions & Multi-Line Stream Picker**
-  - Add, enable/disable, reorder, refresh, export, and import **Stremio Addons** (`manifest.json` / `stremio://...`) and **Nuvio Plugin Repositories** locally in your browser (`localStorage`) — no account required.
+  - Add, enable/disable, reorder, refresh, export, and import **Stremio Addons** (`manifest.json` / `stremio://...`), **Nuvio Plugin Repositories**, or **Streamlah Share Extensions / Share Setup** links and 6-character codes (`https://streamlah-assistant.airroom.workers.dev/pack/<CODE>`, `streamlah://pack?code=<CODE>`, or bare codes) locally in your browser (`localStorage`) — completely optional and requires no account.
   - Addon stream requests run directly from your browser (preserving your own IP for configured debrid addons like Torrentio, Comet, MediaFusion, WebStreamr, AIOStreams, and Nuvio Streams).
   - Inside any Watch Party, click **Choose my own stream** to query your installed extensions for what's currently playing (using Streamlah's IMDb/ID metadata or automatic Cinemeta lookup) and pick a smaller or faster stream if the host's link is too large, buffering, or unshared.
   - Full **multi-line stream title and description rendering** so detailed addon results display cleanly without truncation.

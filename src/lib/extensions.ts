@@ -229,6 +229,114 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+export const STREAMLAH_ASSISTANT_SERVER = "https://streamlah-assistant.airroom.workers.dev";
+const PACK_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
+
+export interface StreamlahPackItem {
+  url: string;
+  name: string;
+  kind?: string;
+  plugins?: Array<{ id?: string; name?: string }>;
+}
+
+export interface StreamlahPack {
+  code: string;
+  name: string;
+  addons: StreamlahPackItem[];
+  nuvio: StreamlahPackItem[];
+  skippedCounts: {
+    lists: number;
+    music: number;
+    live: number;
+    websites: number;
+  };
+}
+
+/**
+ * Extract a 6-character Streamlah Share Setup / Share Extensions pack code from:
+ * - https://streamlah-assistant.airroom.workers.dev/pack/ABC234 (or .json)
+ * - streamlah://pack?code=ABC234
+ * - Full multi-line message copied from Streamlah's "Share setup" / "Share extensions"
+ * - A bare 6-character pack code ("ABC 234" or "ABC234")
+ * Returns null for regular Stremio/Nuvio manifest URLs.
+ */
+export function parseStreamlahPackCode(raw: string): string | null {
+  const input = raw.trim();
+  if (!input) return null;
+
+  // 1. Explicit /pack/<CODE> URL (anywhere in input, including multi-line share messages)
+  const packPathMatch = /\/pack\/([A-HJ-NP-Z2-9]{6})(?:\.json)?(?:[/?#&\s]|$)/i.exec(input);
+  if (packPathMatch) return packPathMatch[1].toUpperCase();
+
+  // 2. streamlah://pack?code=<CODE>
+  const deepMatch = /streamlah:\/\/pack\?[^\s]*\bcode=([A-HJ-NP-Z2-9]{6})\b/i.exec(input);
+  if (deepMatch) return deepMatch[1].toUpperCase();
+
+  // 3. Multi-line Streamlah share message containing "Code of the set: ABC 234"
+  const msgCodeMatch = /code(?:\s+of\s+the\s+set)?\s*[:\-]\s*([A-HJ-NP-Z2-9]{3}[\s-]?[A-HJ-NP-Z2-9]{3})\b/i.exec(input);
+  if (msgCodeMatch) {
+    const clean = msgCodeMatch[1].replace(/[\s-]/g, "").toUpperCase();
+    if (PACK_CODE_RE.test(clean)) return clean;
+  }
+
+  // 4. Bare 6-char pack code (no URL scheme, no dot, no slash)
+  if (!input.includes("://") && !input.includes(".") && !input.includes("/")) {
+    const bare = input.replace(/[\s-]/g, "").toUpperCase();
+    if (PACK_CODE_RE.test(bare)) return bare;
+  }
+
+  return null;
+}
+
+/** Fetch a shared Streamlah extension pack by its 6-character code. */
+export async function fetchStreamlahPack(code: string): Promise<StreamlahPack> {
+  const cleanCode = code.trim().toUpperCase();
+  if (!PACK_CODE_RE.test(cleanCode)) {
+    throw new Error("Invalid Streamlah share code.");
+  }
+  const packUrl = `${STREAMLAH_ASSISTANT_SERVER}/pack/${cleanCode}.json`;
+  const proxyUrl = `/api/addon-proxy?url=${encodeURIComponent(packUrl)}`;
+  const res = await fetchTextDirect(proxyUrl, 16_000);
+  if (res.status === 404) {
+    throw new Error("That Streamlah share code wasn't found. Double-check the link or code and try again.");
+  }
+  if (!res.ok) {
+    throw new Error(`Could not load Streamlah shared setup (HTTP ${res.status}).`);
+  }
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(res.text) as Record<string, unknown>;
+  } catch {
+    throw new Error("Streamlah share pack returned unreadable JSON.");
+  }
+
+  const parseItems = (arr: unknown): StreamlahPackItem[] => {
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === "object"))
+      .map((x) => ({
+        url: typeof x.url === "string" ? x.url.trim() : "",
+        name: typeof x.name === "string" ? x.name.trim() : "",
+        kind: typeof x.kind === "string" ? x.kind.trim() : undefined,
+        plugins: Array.isArray(x.plugins) ? (x.plugins as Array<{ id?: string; name?: string }>) : undefined,
+      }))
+      .filter((x) => /^https?:\/\//i.test(x.url));
+  };
+
+  return {
+    code: cleanCode,
+    name: typeof raw.name === "string" ? raw.name.trim() : "",
+    addons: parseItems(raw.addons),
+    nuvio: parseItems(raw.nuvio),
+    skippedCounts: {
+      lists: Array.isArray(raw.lists) ? raw.lists.length : 0,
+      music: Array.isArray(raw.music) ? raw.music.length : 0,
+      live: Array.isArray(raw.live) ? raw.live.length : 0,
+      websites: Array.isArray(raw.websites) ? raw.websites.length : 0,
+    },
+  };
+}
+
 // ---------------- URL normalization ----------------
 
 export function normalizeExtensionUrl(raw: string): string {
