@@ -2445,3 +2445,20 @@ body.is-full .fast-player {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+
+.join-credits {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--faint);
+  text-align: center;
+}
+.join-credits a {
+  color: var(--dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.join-credits a:hover {
+  color: var(--ink);
+}

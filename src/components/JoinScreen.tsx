@@ -146,6 +146,25 @@ export function JoinScreen({
             </span>
           </button>
         </section>
+
+        <footer className="join-credits">
+          Built for{" "}
+          <a href="https://github.com/Latrixz/streamlah" target="_blank" rel="noopener noreferrer">
+            Streamlah
+          </a>{" "}
+          · UI &amp; player patterns adapted from{" "}
+          <a href="https://github.com/pmdnawaz1/tg-movie-player" target="_blank" rel="noopener noreferrer">
+            tg-movie-player
+          </a>{" "}
+          by{" "}
+          <a href="https://github.com/pmdnawaz1" target="_blank" rel="noopener noreferrer">
+            pmdnawaz1
+          </a>{" "}
+          · Add-on &amp; playback patterns from{" "}
+          <a href="https://github.com/lucaboox/nuvio-web" target="_blank" rel="noopener noreferrer">
+            nuvio-web
+          </a>
+        </footer>
       </div>
     </div>
   );

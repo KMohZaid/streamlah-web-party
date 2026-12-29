@@ -47,9 +47,13 @@ This app is designed to run cleanly on **Vercel** with zero external database or
 
 ## Credits & Acknowledgments
 
-This project builds on ideas, protocols, and techniques from the following open-source projects:
+This project builds on ideas, UI patterns, protocols, and techniques from the following open-source projects and authors:
 
-- **[Streamlah](https://github.com/Latrixz/streamlah)** by Latrixz — Watch Party server, WebSocket protocol (`Party.kt`, `PartyClient.kt`, `PartySession.kt`, `party/room.js`), and `PartyFollow` synchronization model.
-- **[Nuvio Web](https://github.com/lucaboox/nuvio-web/)** ([live demo](https://lucaboox.github.io/nuvio-web/)) by lucaboox — Browser-side Stremio addon discovery & progressive stream fetching (`addons.ts`, `requestPolicy.ts`), sandboxed Nuvio JS plugin architecture (`plugins.ts`), multi-line stream presentation, and browser playback/silent-audio diagnostics (`playback.ts`).
-- **[tg-movie-player](https://github.com/pmdnawaz1/tg-movie-player/)** by pmdnawaz1 — Watch party UI layout, floating chat bubble & speech-bubble peeks, room subtitles modal, fullscreen shell, and guest playback locking.
+- **[tg-movie-player](https://github.com/pmdnawaz1/tg-movie-player/)** by **[pmdnawaz1](https://github.com/pmdnawaz1)** — Our watch-party web UI and player shell were heavily inspired by and adapted from pmdnawaz1's Telegram movie watch-party bot codebase, including:
+  - The dark glass watch-party layout, sticky topbar with member avatars, film info card, and fullscreen shell (`body.is-full`, mobile landscape & virtual-keyboard viewport handling).
+  - The floating red chat bubble, unread counter badge, Messenger-style speech-bubble peeks when chat is minimized, and expandable/maximizable glass chat window.
+  - The Room Subtitles sheet (`.srt`/`.vtt`/`.ass` parsing, timing offset controls, vertical subtitle lift, and subtitle overlay above the control bar).
+  - `movi-player` integration helpers: shadow-DOM guest control locking, ISO language track naming (`movi-tracks.ts`), autoplay **"Tap for sound"** recovery, `MediaSession` guest locking, and smooth playback-rate sync steering.
+- **[Streamlah](https://github.com/Latrixz/streamlah)** by **[Latrixz](https://github.com/Latrixz)** — Watch Party Cloudflare Durable Object server, WebSocket protocol (`Party.kt`, `PartyClient.kt`, `PartySession.kt`, `party/room.js`), `PartyFollow` anti-seek-loop synchronization model, and Streamlah Share Setup / Share Extensions pack format (`Packs.kt`, `bot/pack.js`).
+- **[Nuvio Web](https://github.com/lucaboox/nuvio-web/)** ([live demo](https://lucaboox.github.io/nuvio-web/)) by **[lucaboox](https://github.com/lucaboox)** — Browser-side Stremio addon manifest discovery & progressive stream fetching (`addons.ts`, `requestPolicy.ts`), sandboxed Nuvio JS plugin architecture (`plugins.ts`), multi-line stream card presentation, and browser playback / silent-audio diagnostics (`playback.ts`).
 - **[movi-player](https://www.npmjs.com/package/movi-player)** & **[hls.js](https://github.com/video-dev/hls.js)** — WASM/WebCodecs compatibility playback and MSE HLS streaming engines.
